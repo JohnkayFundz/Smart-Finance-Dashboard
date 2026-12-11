@@ -139,8 +139,33 @@
     updateIndicator("Syncing", "Synchronizing this device with your private cloud backup.");
     if (status) status.textContent = "Syncing securely…";
     try {
-      const { data: { user }, error: userError } = await client.auth.getUser();
-      if (userError || !user || user.id !== activeUser.id) throw new Error("Your session expired. Please sign in again.");
+      // getSession() checks persisted browser auth state and refreshes an expired
+      // access token when the stored refresh token is still valid. getUser()
+      // then verifies the refreshed identity with Supabase Auth.
+      let { data: { session }, error: sessionError } = await client.auth.getSession();
+      if (sessionError) {
+        const refreshed = await client.auth.refreshSession();
+        if (refreshed.error) throw new Error("Your cloud session could not be refreshed. Sign in again to resume sync. Your browser records are safe.");
+        session = refreshed.data.session;
+      }
+      if (!session) throw new Error("Your cloud session has ended. Sign in again to resume sync. Your browser records are safe.");
+      let { data: { user }, error: userError } = await client.auth.getUser();
+      if (userError && session.refresh_token) {
+        const refreshed = await client.auth.refreshSession({ refresh_token: session.refresh_token });
+        if (!refreshed.error && refreshed.data.session) {
+          session = refreshed.data.session;
+          const verified = await client.auth.getUser();
+          user = verified.data.user;
+          userError = verified.error;
+        }
+      }
+      if (userError) {
+        if (/invalid|expired|refresh token|session/i.test(userError.message || "")) {
+          throw new Error("Your cloud session has ended. Sign in again to resume sync. Your browser records are safe.");
+        }
+        throw userError;
+      }
+      if (!user || user.id !== activeUser.id) throw new Error("Your cloud account changed. Sign in again to resume sync. Your browser records are safe.");
       const [{ data: remoteRow, error: readError }] = await Promise.all([
         client.from("finance_backups").select("payload, updated_at").eq("user_id", user.id).maybeSingle()
       ]);
@@ -207,9 +232,29 @@
   }
 
   accountButton.addEventListener("click", async () => {
-    const { data: { user }, error } = await client.auth.getUser();
-    if (error && error.name !== "AuthSessionMissingError") status.textContent = error.message;
-    setSignedIn(user);
+    let user = null;
+    try {
+      const { data: { session }, error } = await client.auth.getSession();
+      if (error) throw error;
+      user = session?.user || null;
+      if (user) {
+        const verified = await client.auth.getUser();
+        if (verified.error) {
+          const refreshed = await client.auth.refreshSession();
+          if (refreshed.error) user = null;
+          else user = refreshed.data.session?.user || null;
+        } else user = verified.data.user;
+      }
+      setSignedIn(user);
+      if (!user) {
+        status.textContent = "Your cloud session needs attention. Sign in again; your browser records remain available.";
+        updateIndicator("Session expired", "Sign in again to reconnect cloud sync. Local records are safe.");
+      }
+    } catch (error) {
+      setSignedIn(null);
+      status.textContent = "Could not check your cloud session. Check your connection and try again. Your browser records remain available.";
+      updateIndicator("Connection issue", error.message || "Unable to check session.");
+    }
     dialog.showModal();
   });
   $("cloudClose").addEventListener("click", () => dialog.close());
