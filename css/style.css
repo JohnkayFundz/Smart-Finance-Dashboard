@@ -3,3 +3,28 @@
 
 
 .sync-indicator{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:11px;font-weight:700;white-space:nowrap}.sync-indicator:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}.sync-indicator[data-state="synced"]:before,.sync-indicator[data-state="cloud-ready"]:before{background:#159b72}.sync-indicator[data-state="sync-paused"]:before{background:#d18a2f}@media(max-width:700px){.sync-indicator{display:none}}
+/* Production polish: clearer responsive actions and accessible focus states */
+:where(button,a,input,select):focus-visible{outline:3px solid color-mix(in srgb,var(--primary) 55%,transparent);outline-offset:2px}
+button:disabled{cursor:not-allowed;opacity:.55}
+.sync-indicator{max-width:180px;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:760px){
+  .topbar{flex-wrap:wrap;align-items:flex-start}
+  .top-actions{width:100%;display:flex;flex-wrap:wrap;justify-content:flex-start;gap:7px}
+  .top-actions .button,.top-actions #backupExport,.top-actions #backupImport{font-size:10px;padding:9px 10px;white-space:nowrap}
+  .top-actions .button:after,.top-actions #backupExport:after,.top-actions #backupImport:after{content:none}
+  .top-actions #openTransaction{font-size:11px;padding:10px 12px}
+  .sync-indicator{display:inline-flex;font-size:10px;padding:7px 9px;max-width:none}
+}
+@media(max-width:420px){
+  .main-content{padding:20px 12px}
+  .top-actions{gap:6px}
+  .top-actions .button,.top-actions #backupExport,.top-actions #backupImport{font-size:9px;padding:8px}
+  .summary-card{min-width:0}
+  .amount{overflow-wrap:anywhere}
+  .panel-heading{align-items:flex-start}
+  .panel-heading .button{flex-shrink:0}
+  .insight-metrics>div{padding:12px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
