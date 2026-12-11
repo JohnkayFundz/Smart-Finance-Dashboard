@@ -23,9 +23,10 @@
   function renderInsights(){
     const now=new Date(), current=monthKey(today()), previousDate=new Date(now.getFullYear(),now.getMonth()-1,1), previous=previousDate.getFullYear()+"-"+String(previousDate.getMonth()+1).padStart(2,"0");
     const currentTotals=totals(state.transactions.filter(t=>monthKey(t.date)===current)), previousTotals=totals(state.transactions.filter(t=>monthKey(t.date)===previous));
-    const change=previousTotals.expense?((currentTotals.expense-previousTotals.expense)/previousTotals.expense)*100:(currentTotals.expense?100:0);
-    $("spendingChange").textContent=(change>0?"+":"")+change.toFixed(1)+"%";$("spendingChange").className=change>0?"negative-insight":"positive-insight";
-    $("spendingChangeNote").textContent=previousTotals.expense?money(Math.abs(currentTotals.expense-previousTotals.expense))+(change>0?" more than last month":" less than last month"):"No previous-month spending baseline";
+    const hasBaseline=state.transactions.some(t=>t.type==="expense"&&monthKey(t.date)===previous);
+    const change=hasBaseline?((currentTotals.expense-previousTotals.expense)/previousTotals.expense)*100:null;
+    $("spendingChange").textContent=change===null?"—":(change>0?"+":"")+change.toFixed(1)+"%";$("spendingChange").className=change>0?"negative-insight":"positive-insight";
+    $("spendingChangeNote").textContent=change===null?"No previous-month spending baseline":money(Math.abs(currentTotals.expense-previousTotals.expense))+(change>0?" more than last month":" less than last month");
     const savings=currentTotals.income?((currentTotals.income-currentTotals.expense)/currentTotals.income)*100:0;$("savingsRate").textContent=savings.toFixed(1)+"%";
     const groups={};state.transactions.filter(t=>t.type==="expense"&&monthKey(t.date)===current).forEach(t=>groups[t.category]=(groups[t.category]||0)+Number(t.amount));
     const top=Object.entries(groups).sort((a,b)=>b[1]-a[1])[0];$("topCategory").textContent=top?top[0]:"—";$("topCategoryAmount").textContent=top?money(top[1]):"No expenses yet";
