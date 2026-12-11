@@ -3,13 +3,18 @@
   const SUPABASE_URL = "https://wqdgppplnmxbcjqvmstk.supabase.co";
   const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_KHR8LXHl7MvVDaox09rjWQ_hVggGPC6";
   const STORAGE_KEY = "smartFinance.v2";
+  const META_KEY = "smartFinance.syncMeta.v1";
   const $ = id => document.getElementById(id);
   const client = window.supabase?.createClient
-    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+      })
     : null;
   const dialog = $("cloudDialog");
   const status = $("cloudStatus");
   const accountButton = $("cloudAccount");
+  const indicator = $("cloudSyncIndicator");
+  let activeUser = null, syncTimer = null, syncing = false, syncAgain = false;
 
   function localData() {
     try {
@@ -25,34 +30,74 @@
     }
   }
 
-  function mergeById(remote = [], local = []) {
-    const merged = new Map();
+  function readMeta() {
+    try {
+      const meta = JSON.parse(localStorage.getItem(META_KEY) || "{}");
+      return {
+        transactionIds: Array.isArray(meta.transactionIds) ? meta.transactionIds : [],
+        recurringIds: Array.isArray(meta.recurringIds) ? meta.recurringIds : [],
+        budgetCategories: Array.isArray(meta.budgetCategories) ? meta.budgetCategories : [],
+        deletedTransactionIds: Array.isArray(meta.deletedTransactionIds) ? meta.deletedTransactionIds : [],
+        deletedRecurringIds: Array.isArray(meta.deletedRecurringIds) ? meta.deletedRecurringIds : [],
+        deletedBudgetCategories: Array.isArray(meta.deletedBudgetCategories) ? meta.deletedBudgetCategories : []
+      };
+    } catch { return { transactionIds: [], recurringIds: [], budgetCategories: [], deletedTransactionIds: [], deletedRecurringIds: [], deletedBudgetCategories: [] }; }
+  }
+
+  const unique = values => [...new Set(values)];
+  const ids = values => values.map(item => item?.id).filter(id => typeof id === "string");
+  const categories = values => values.map(item => item?.category).filter(value => typeof value === "string");
+  function mergeById(remote = [], local = [], deleted = []) {
+    const removed = new Set(deleted), merged = new Map();
     [...remote, ...local].forEach(item => {
-      if (item && typeof item.id === "string") merged.set(item.id, item);
+      if (item && typeof item.id === "string" && !removed.has(item.id)) merged.set(item.id, item);
     });
     return [...merged.values()];
   }
 
-  function mergePayload(remote, local) {
-    if (!remote || typeof remote !== "object") return local;
-    const remoteData = remote.data || remote;
-    if (!Array.isArray(remoteData.transactions) || !Array.isArray(remoteData.budgets) || !Array.isArray(remoteData.recurring)) {
+  function mergePayload(remote, local, localMeta) {
+    const remoteData = remote?.data || remote || {};
+    if (remote && (!Array.isArray(remoteData.transactions) || !Array.isArray(remoteData.budgets) || !Array.isArray(remoteData.recurring))) {
       throw new Error("The cloud backup has an unsupported format. Local data was not changed.");
     }
-    const budgets = new Map();
-    [...remoteData.budgets, ...local.budgets].forEach(item => {
-      if (item && typeof item.category === "string") budgets.set(item.category, item);
+    const remoteMeta = remote?.syncMeta || {};
+    const deletedTransactions = unique([...(localMeta.deletedTransactionIds || []), ...(remoteMeta.deletedTransactionIds || [])]);
+    const deletedRecurring = unique([...(localMeta.deletedRecurringIds || []), ...(remoteMeta.deletedRecurringIds || [])]);
+    const deletedBudgets = unique([...(localMeta.deletedBudgetCategories || []), ...(remoteMeta.deletedBudgetCategories || [])]);
+    const transactions = mergeById(remoteData.transactions || [], local.transactions, deletedTransactions);
+    const recurring = mergeById(remoteData.recurring || [], local.recurring, deletedRecurring);
+    const removedBudgets = new Set(deletedBudgets), budgets = new Map();
+    [...(remoteData.budgets || []), ...local.budgets].forEach(item => {
+      if (item && typeof item.category === "string" && !removedBudgets.has(item.category)) budgets.set(item.category, item);
     });
+    // A locally present item represents an intentional re-addition.
+    const liveTransactionIds = new Set(ids(transactions));
+    const liveRecurringIds = new Set(ids(recurring));
+    const liveBudgetCategories = new Set(categories([...budgets.values()]));
     return {
-      transactions: mergeById(remoteData.transactions, local.transactions),
-      budgets: [...budgets.values()],
-      recurring: mergeById(remoteData.recurring, local.recurring),
-      theme: local.theme || remoteData.theme || "light"
+      data: {
+        transactions, budgets: [...budgets.values()], recurring,
+        theme: local.theme || remoteData.theme || "light"
+      },
+      syncMeta: {
+        deletedTransactionIds: deletedTransactions.filter(id => !liveTransactionIds.has(id)),
+        deletedRecurringIds: deletedRecurring.filter(id => !liveRecurringIds.has(id)),
+        deletedBudgetCategories: deletedBudgets.filter(category => !liveBudgetCategories.has(category))
+      }
     };
   }
 
+  function updateIndicator(label, detail) {
+    if (indicator) {
+      indicator.textContent = label;
+      indicator.title = detail || label;
+      indicator.dataset.state = label.toLowerCase().replace(/[^a-z]+/g, "-");
+    }
+  }
+
   function setSignedIn(user) {
-    const signedIn = Boolean(user);
+    activeUser = user || null;
+    const signedIn = Boolean(activeUser);
     $("cloudEmail").disabled = signedIn;
     $("cloudPassword").hidden = signedIn;
     $("cloudSignIn").hidden = signedIn;
@@ -60,79 +105,119 @@
     $("cloudSync").hidden = !signedIn;
     $("cloudSignOut").hidden = !signedIn;
     status.textContent = signedIn
-      ? "Signed in as " + user.email + ". Your cloud backup is protected by account-level row security."
+      ? "Signed in as " + activeUser.email + ". Automatic sync is enabled on this device."
       : "Sign in to securely back up and sync your records across devices.";
-    if (signedIn) $("cloudEmail").value = user.email || "";
+    if (signedIn) {
+      $("cloudEmail").value = activeUser.email || "";
+      updateIndicator("Cloud ready", "Signed in. Changes sync automatically when online.");
+    } else updateIndicator("Local only", "Sign in to enable private cloud sync.");
+  }
+
+  function saveMeta(meta, data) {
+    localStorage.setItem(META_KEY, JSON.stringify({
+      transactionIds: ids(data.transactions),
+      recurringIds: ids(data.recurring),
+      budgetCategories: categories(data.budgets),
+      deletedTransactionIds: meta.deletedTransactionIds,
+      deletedRecurringIds: meta.deletedRecurringIds,
+      deletedBudgetCategories: meta.deletedBudgetCategories
+    }));
   }
 
   async function sync() {
-    if (!client) throw new Error("Cloud services could not initialize. Refresh and try again.");
-    status.textContent = "Syncing securely…";
-    const { data: { user }, error: userError } = await client.auth.getUser();
-    if (userError || !user) throw new Error("Please sign in before syncing.");
-    const { data: remoteRow, error: readError } = await client
-      .from("finance_backups").select("payload, updated_at").eq("user_id", user.id).maybeSingle();
-    if (readError) throw readError;
+    if (!client || !activeUser) return;
+    if (syncing) { syncAgain = true; return; }
+    syncing = true;
+    updateIndicator("Syncing", "Synchronizing this device with your private cloud backup.");
+    if (status) status.textContent = "Syncing securely…";
+    try {
+      const { data: { user }, error: userError } = await client.auth.getUser();
+      if (userError || !user || user.id !== activeUser.id) throw new Error("Your session expired. Please sign in again.");
+      const [{ data: remoteRow, error: readError }] = await Promise.all([
+        client.from("finance_backups").select("payload, updated_at").eq("user_id", user.id).maybeSingle()
+      ]);
+      if (readError) throw readError;
 
-    const local = localData();
-    const merged = mergePayload(remoteRow?.payload, local);
-    const payload = { app: "Smart Finance", version: 2, data: merged };
-    const { error: writeError } = await client.from("finance_backups").upsert({
-      user_id: user.id,
-      payload,
-      updated_at: new Date().toISOString()
-    }, { onConflict: "user_id" });
-    if (writeError) throw writeError;
+      const local = localData();
+      const meta = readMeta();
+      const baselineTransactions = new Set(meta.transactionIds);
+      const baselineRecurring = new Set(meta.recurringIds);
+      const baselineBudgets = new Set(meta.budgetCategories);
+      const currentTransactions = new Set(ids(local.transactions));
+      const currentRecurring = new Set(ids(local.recurring));
+      const currentBudgets = new Set(categories(local.budgets));
+      meta.deletedTransactionIds = unique([...meta.deletedTransactionIds, ...[...baselineTransactions].filter(id => !currentTransactions.has(id))]);
+      meta.deletedRecurringIds = unique([...meta.deletedRecurringIds, ...[...baselineRecurring].filter(id => !currentRecurring.has(id))]);
+      meta.deletedBudgetCategories = unique([...meta.deletedBudgetCategories, ...[...baselineBudgets].filter(category => !currentBudgets.has(category))]);
 
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
-    status.textContent = "Sync complete. " + merged.transactions.length + " transaction(s), " +
-      merged.budgets.length + " budget(s), and " + merged.recurring.length + " recurring schedule(s) are backed up.";
-    return merged;
+      const merged = mergePayload(remoteRow?.payload, local, meta);
+      const payload = { app: "Smart Finance", version: 2, data: merged.data, syncMeta: merged.syncMeta };
+      const { error: writeError } = await client.from("finance_backups").upsert({
+        user_id: user.id, payload, updated_at: new Date().toISOString()
+      }, { onConflict: "user_id" });
+      if (writeError) throw writeError;
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(merged.data));
+      saveMeta(merged.syncMeta, merged.data);
+      updateIndicator("Synced", "Last successful sync: " + new Date().toLocaleString());
+      if (status) status.textContent = "Sync complete. " + merged.data.transactions.length + " transaction(s), " +
+        merged.data.budgets.length + " budget(s), and " + merged.data.recurring.length + " recurring schedule(s) are backed up.";
+      return merged.data;
+    } catch (error) {
+      updateIndicator("Sync paused", error.message || "Cloud sync failed. Your local data is safe.");
+      if (status) status.textContent = (error.message || "Cloud sync failed.") + " Your browser records remain available; reconnect and retry.";
+      throw error;
+    } finally {
+      syncing = false;
+      if (syncAgain) { syncAgain = false; scheduleSync(800); }
+    }
+  }
+
+  function scheduleSync(delay = 1400) {
+    if (!activeUser || !navigator.onLine) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => sync().catch(() => {}), delay);
   }
 
   async function withStatus(action) {
-    try {
-      await action();
-    } catch (error) {
-      status.textContent = error.message || "Something went wrong. Please try again.";
-    }
+    try { await action(); }
+    catch (error) { if (status) status.textContent = error.message || "Something went wrong. Please try again."; }
   }
 
   if (!client) {
     accountButton.disabled = true;
     accountButton.title = "Cloud client unavailable";
+    updateIndicator("Local only", "Cloud client unavailable.");
     return;
   }
 
   accountButton.addEventListener("click", async () => {
-    const { data: { user } } = await client.auth.getUser();
+    const { data: { user }, error } = await client.auth.getUser();
+    if (error && error.name !== "AuthSessionMissingError") status.textContent = error.message;
     setSignedIn(user);
     dialog.showModal();
   });
   $("cloudClose").addEventListener("click", () => dialog.close());
 
   $("cloudSignUp").addEventListener("click", () => withStatus(async () => {
-    const email = $("cloudEmail").value.trim();
-    const password = $("cloudPassword").value;
+    const email = $("cloudEmail").value.trim(), password = $("cloudPassword").value;
     if (!email || password.length < 8) throw new Error("Enter a valid email and a password with at least 8 characters.");
     const { data, error } = await client.auth.signUp({ email, password });
     if (error) throw error;
     if (data.session) {
       setSignedIn(data.user);
       await sync();
-    } else {
-      status.textContent = "Account created. Check your email to confirm your address, then return here to sign in.";
-    }
+      dialog.close();
+      location.reload();
+    } else status.textContent = "Account created. Check your email to confirm your address, then return here to sign in.";
   }));
 
   $("cloudSignIn").addEventListener("click", () => withStatus(async () => {
-    const email = $("cloudEmail").value.trim();
-    const password = $("cloudPassword").value;
+    const email = $("cloudEmail").value.trim(), password = $("cloudPassword").value;
     const { data, error } = await client.auth.signInWithPassword({ email, password });
     if (error) throw error;
     setSignedIn(data.user);
-    const merged = await sync();
-    document.body.classList.toggle("dark", merged.theme === "dark");
+    await sync();
     dialog.close();
     location.reload();
   }));
@@ -150,5 +235,19 @@
     $("cloudPassword").value = "";
   }));
 
-  client.auth.onAuthStateChange((_event, session) => setSignedIn(session?.user || null));
+  window.addEventListener("smartfinance:data-changed", () => scheduleSync());
+  window.addEventListener("online", () => scheduleSync(300));
+  window.addEventListener("focus", () => scheduleSync(500));
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) scheduleSync(500); });
+  window.addEventListener("storage", event => {
+    if (event.key === STORAGE_KEY || event.key === META_KEY) scheduleSync(700);
+  });
+  setInterval(() => { if (!document.hidden) scheduleSync(0); }, 60000);
+
+  client.auth.onAuthStateChange((event, session) => {
+    setSignedIn(session?.user || null);
+    if (session?.user && ["INITIAL_SESSION", "SIGNED_IN", "TOKEN_REFRESHED"].includes(event)) {
+      setTimeout(() => scheduleSync(900), 0);
+    }
+  });
 })();
