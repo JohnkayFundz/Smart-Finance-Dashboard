@@ -15,5 +15,6 @@ jobs:
         with:
           node-version: 22
       - run: node --check js/main.js
+      - run: node --check js/cloud-sync.js
       - run: node --check js/finance-utils.js
       - run: node --test tests/*.test.js
