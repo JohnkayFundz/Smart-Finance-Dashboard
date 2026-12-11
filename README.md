@@ -16,6 +16,7 @@ A responsive personal finance dashboard built with HTML, CSS and vanilla JavaScr
 - Browser-local persistence with optional private Supabase account and cloud backup.
 - Automatic cloud sync after changes, when the app regains focus, and while the app is open; manual sync remains available.
 - Deletion tombstones prevent deleted transactions, recurring schedules and budgets from reappearing during later syncs.
+- Clear sync feedback includes the last successful sync time and keeps local records available when offline.
 
 ## Run locally
 1. Clone this repository.
