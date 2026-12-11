@@ -8,7 +8,7 @@
   const state = load();
   let editingId = null, cashChart = null, categoryChart = null, toastTimer;
   function load(){try{const parsed=JSON.parse(localStorage.getItem(KEY)||"{}");return{transactions:Array.isArray(parsed.transactions)?parsed.transactions:[],budgets:Array.isArray(parsed.budgets)?parsed.budgets:[],recurring:Array.isArray(parsed.recurring)?parsed.recurring:[],theme:parsed.theme==="dark"?"dark":"light"};}catch{return{transactions:[],budgets:[],theme:"light"};}}
-  function persist(){try{localStorage.setItem(KEY,JSON.stringify(state));return true;}catch{notify("Storage is full. Export a backup before adding more records.");return false;}}
+  function persist(){try{localStorage.setItem(KEY,JSON.stringify(state));window.dispatchEvent(new CustomEvent("smartfinance:data-changed"));return true;}catch{notify("Storage is full. Export a backup before adding more records.");return false;}}
   function notify(message){const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2600);}
   function totals(items=state.transactions){return items.reduce((a,t)=>{a[t.type]+=Number(t.amount);return a;},{income:0,expense:0});}
   function monthKey(date){return String(date||"").slice(0,7);}
