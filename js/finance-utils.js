@@ -1,6 +1,6 @@
 (function(root){
 "use strict";
-const validDate=value=>typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(new Date(value+"T00:00:00").getTime())&&new Date(value+"T00:00:00").toISOString().slice(0,10)===value;
+const validDate=value=>{if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const [y,m,d]=value.split("-").map(Number),parsed=new Date(y,m-1,d);return parsed.getFullYear()===y&&parsed.getMonth()===m-1&&parsed.getDate()===d;};
 function validateBackup(payload){
 if(!payload||payload.app!=="Smart Finance"||payload.version!==2||!payload.data||typeof payload.data!=="object")throw new Error("This is not a supported Smart Finance backup.");
 const {transactions,budgets,recurring}=payload.data;
