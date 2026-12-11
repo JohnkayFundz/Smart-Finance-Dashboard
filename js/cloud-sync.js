@@ -39,7 +39,8 @@
         budgetCategories: Array.isArray(meta.budgetCategories) ? meta.budgetCategories : [],
         deletedTransactionIds: Array.isArray(meta.deletedTransactionIds) ? meta.deletedTransactionIds : [],
         deletedRecurringIds: Array.isArray(meta.deletedRecurringIds) ? meta.deletedRecurringIds : [],
-        deletedBudgetCategories: Array.isArray(meta.deletedBudgetCategories) ? meta.deletedBudgetCategories : []
+        deletedBudgetCategories: Array.isArray(meta.deletedBudgetCategories) ? meta.deletedBudgetCategories : [],
+        lastSyncedAt: typeof meta.lastSyncedAt === "string" ? meta.lastSyncedAt : null
       };
     } catch { return { transactionIds: [], recurringIds: [], budgetCategories: [], deletedTransactionIds: [], deletedRecurringIds: [], deletedBudgetCategories: [] }; }
   }
@@ -112,7 +113,10 @@
       : "Sign in to securely back up and sync your records across devices.";
     if (signedIn) {
       $("cloudEmail").value = activeUser.email || "";
-      updateIndicator("Cloud ready", "Signed in. Changes sync automatically when online.");
+      const lastSyncedAt = readMeta().lastSyncedAt;
+      updateIndicator(lastSyncedAt ? "Synced" : "Cloud ready", lastSyncedAt
+        ? "Last successful sync: " + new Date(lastSyncedAt).toLocaleString()
+        : "Signed in. Changes sync automatically when online.");
     } else updateIndicator("Local only", "Sign in to enable private cloud sync.");
   }
 
@@ -123,7 +127,8 @@
       budgetCategories: categories(data.budgets),
       deletedTransactionIds: meta.deletedTransactionIds,
       deletedRecurringIds: meta.deletedRecurringIds,
-      deletedBudgetCategories: meta.deletedBudgetCategories
+      deletedBudgetCategories: meta.deletedBudgetCategories,
+      lastSyncedAt: meta.lastSyncedAt || null
     }));
   }
 
@@ -163,8 +168,14 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(merged.data));
       saveMeta(merged.syncMeta, merged.data);
       window.dispatchEvent(new CustomEvent("smartfinance:cloud-updated", { detail: merged.data }));
-      updateIndicator("Synced", "Last successful sync: " + new Date().toLocaleString());
-      if (status) status.textContent = "Sync complete. " + merged.data.transactions.length + " transaction(s), " +
+      meta.lastSyncedAt = new Date().toISOString();
+      saveMeta(merged.syncMeta, merged.data);
+      localStorage.setItem(META_KEY, JSON.stringify({
+        ...JSON.parse(localStorage.getItem(META_KEY) || "{}"),
+        lastSyncedAt: meta.lastSyncedAt
+      }));
+      updateIndicator("Synced", "Last successful sync: " + new Date(meta.lastSyncedAt).toLocaleString());
+      if (status) status.textContent = "Sync complete at " + new Date(meta.lastSyncedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ". " + merged.data.transactions.length + " transaction(s), " +
         merged.data.budgets.length + " budget(s), and " + merged.data.recurring.length + " recurring schedule(s) are backed up.";
       return merged.data;
     } catch (error) {
