@@ -1,64 +1,70 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Smart Finance Dashboard</title>
-  <link rel="stylesheet" href="css/style.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="description" content="A private, responsive personal finance dashboard for tracking income, expenses and budgets.">
+  <title>Smart Finance — Personal Finance</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="js/main.js" defer></script>
 </head>
 <body>
-  <header>
-    <h1>📊 Smart Finance Dashboard</h1>
-  </header>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="Smart Finance home"><span class="brand-mark">sf</span><span>smart<span class="brand-light">finance</span></span></a>
+      <div class="side-label">WORKSPACE</div>
+      <nav class="nav-list" aria-label="Main navigation">
+        <a class="nav-item active" href="#overview">▦ <span>Overview</span></a>
+        <a class="nav-item" href="#transactions">⇄ <span>Transactions</span></a>
+        <a class="nav-item" href="#budgets">◎ <span>Budgets</span></a>
+        <a class="nav-item" href="#insights">▥ <span>Insights</span></a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="privacy-card"><span class="privacy-icon">♧</span><strong>Your money, your data</strong><p>Your records are stored privately in this browser.</p></div>
+        <div class="profile"><div class="avatar">JK</div><div><strong>My workspace</strong><small>Personal account</small></div><span class="profile-dots">···</span></div>
+      </div>
+    </aside>
 
-  <!-- Notification & Toast -->
-  <div id="notification" class="notification"></div>
-  <div id="toast" class="toast"></div>
+    <main class="main-content" id="overview">
+      <header class="topbar"><div><p class="eyebrow" id="todayLabel">PERSONAL FINANCE</p><h1>Good day <span class="wave">✦</span></h1><p class="subheading">Here's what's happening with your money.</p></div>
+        <div class="top-actions"><button class="icon-button" id="themeToggle" aria-label="Toggle dark mode" title="Toggle theme">◐</button><button class="button button-primary" id="openTransaction">＋ Add transaction</button></div>
+      </header>
 
-  <!-- Dashboard Summary -->
-  <section class="dashboard">
-    <div>
-      <h2>Balance</h2>
-      <p id="balance">₦0.00</p>
-    </div>
-    <div>
-      <h2>Income</h2>
-      <p id="income">₦0.00</p>
-    </div>
-    <div>
-      <h2>Expenses</h2>
-      <p id="expense">₦0.00</p>
-    </div>
-  </section>
+      <section class="summary-grid" aria-label="Financial summary">
+        <article class="summary-card balance-card"><div class="card-top"><span>Total balance</span><span class="card-icon">◈</span></div><strong class="amount" id="balance">₦0.00</strong><div class="card-foot"><span class="status-dot"></span><span>Across all transactions</span></div></article>
+        <article class="summary-card"><div class="card-top"><span>Total income</span><span class="card-icon income-icon">↗</span></div><strong class="amount" id="income">₦0.00</strong><div class="card-foot positive">↗ Money received</div></article>
+        <article class="summary-card"><div class="card-top"><span>Total expenses</span><span class="card-icon expense-icon">↘</span></div><strong class="amount" id="expense">₦0.00</strong><div class="card-foot muted">↘ Money spent</div></article>
+        <article class="summary-card"><div class="card-top"><span>Available this month</span><span class="card-icon">◷</span></div><strong class="amount" id="monthlyNet">₦0.00</strong><div class="card-foot muted" id="monthCaption">Monthly net cash flow</div></article>
+      </section>
 
-  <!-- Transaction Form -->
-  <section class="form-section">
-    <form id="transactionForm">
-      <input type="text" id="description" placeholder="Description" required />
-      <input type="number" id="amount" placeholder="Amount" required />
-      <select id="type">
-        <option value="income">Income</option>
-        <option value="expense">Expense</option>
-      </select>
-      <button type="submit">Add Transaction</button>
-    </form>
-  </section>
+      <section class="content-grid" id="insights">
+        <article class="panel chart-panel"><div class="panel-heading"><div><h2>Cash flow</h2><p>Income and expenses over the last 6 months</p></div><span class="pill">6 months</span></div><div class="chart-wrap"><canvas id="cashflowChart" role="img" aria-label="Income and expense chart"></canvas><p class="empty-chart" id="chartEmpty">Add transactions to see your cash flow.</p></div></article>
+        <article class="panel"><div class="panel-heading"><div><h2>Spending breakdown</h2><p>Where your money goes</p></div></div><div class="donut-wrap"><canvas id="categoryChart" role="img" aria-label="Expense categories chart"></canvas><p class="empty-chart" id="categoryEmpty">Your category breakdown will appear here.</p></div><div id="categoryLegend" class="category-legend"></div></article>
+      </section>
 
-  <!-- Transaction List -->
-  <section class="transactions">
-    <h2>Transactions</h2>
-    <ul id="transactionList"></ul>
-  </section>
+      <section class="panel budget-panel" id="budgets"><div class="panel-heading"><div><h2>Monthly budgets</h2><p>Keep your spending on track</p></div><button class="button button-secondary button-small" id="addBudget">＋ Set budget</button></div><div id="budgetList" class="budget-list"><div class="empty-state">No budgets yet. Set a limit for a spending category.</div></div></section>
 
-  <!-- Confirmation Modal -->
-  <div id="confirmModal" class="modal">
-    <div class="modal-content">
-      <p>Are you sure you want to delete this transaction?</p>
-      <button id="confirmDelete">Yes, Delete</button>
-      <button id="cancelDelete">Cancel</button>
-    </div>
+      <section class="panel transactions-panel" id="transactions"><div class="panel-heading transaction-heading"><div><h2>Recent transactions</h2><p>Your latest financial activity</p></div><button class="button button-secondary button-small" id="exportCsv">↓ Export CSV</button></div>
+        <div class="toolbar"><label class="search-box">⌕ <input id="searchInput" type="search" placeholder="Search transactions" aria-label="Search transactions"></label><select id="typeFilter" aria-label="Filter by type"><option value="all">All types</option><option value="income">Income</option><option value="expense">Expenses</option></select><select id="monthFilter" aria-label="Filter by month"><option value="all">All dates</option></select></div>
+        <div class="table-wrap"><table><thead><tr><th>TRANSACTION</th><th>CATEGORY</th><th>DATE</th><th>TYPE</th><th class="right">AMOUNT</th><th></th></tr></thead><tbody id="transactionRows"></tbody></table><div id="transactionEmpty" class="empty-state">No transactions yet. Add your first income or expense to get started.</div></div>
+      </section>
+      <footer class="footer"><span>© <span id="year"></span> Smart Finance</span><span>Private by design · Stored on this device</span></footer>
+    </main>
   </div>
 
-  <script src="js/main.js"></script>
+  <dialog id="transactionDialog" class="dialog"><form id="transactionForm" method="dialog"><div class="dialog-head"><div><p class="eyebrow">YOUR FINANCES</p><h2 id="transactionDialogTitle">Add transaction</h2></div><button type="button" class="close-button" data-close="transactionDialog" aria-label="Close">×</button></div>
+    <label>Description<input id="description" maxlength="80" required placeholder="e.g. Salary, groceries"></label>
+    <div class="form-row"><label>Amount (₦)<input id="amount" type="number" min="0.01" step="0.01" required placeholder="0.00"></label><label>Type<select id="type"><option value="expense">Expense</option><option value="income">Income</option></select></label></div>
+    <div class="form-row"><label>Category<select id="category"><option>General</option><option>Salary</option><option>Business</option><option>Food</option><option>Transport</option><option>Housing</option><option>Bills</option><option>Shopping</option><option>Health</option><option>Education</option><option>Entertainment</option><option>Other</option></select></label><label>Date<input id="date" type="date" required></label></div>
+    <div class="dialog-actions"><button type="button" class="button button-secondary" data-close="transactionDialog">Cancel</button><button class="button button-primary" type="submit">Save transaction</button></div>
+  </form></dialog>
+
+  <dialog id="budgetDialog" class="dialog"><form id="budgetForm" method="dialog"><div class="dialog-head"><div><p class="eyebrow">SPENDING PLAN</p><h2>Set monthly budget</h2></div><button type="button" class="close-button" data-close="budgetDialog" aria-label="Close">×</button></div><label>Category<select id="budgetCategory"><option>Food</option><option>Transport</option><option>Housing</option><option>Bills</option><option>Shopping</option><option>Health</option><option>Education</option><option>Entertainment</option><option>General</option><option>Other</option></select></label><label>Monthly limit (₦)<input id="budgetAmount" type="number" min="1" step="0.01" required placeholder="e.g. 50000"></label><div class="dialog-actions"><button type="button" class="button button-secondary" data-close="budgetDialog">Cancel</button><button class="button button-primary" type="submit">Save budget</button></div></form></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
