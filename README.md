@@ -7,7 +7,10 @@ A responsive personal finance dashboard built with HTML, CSS and vanilla JavaScr
 - Transaction management: add, edit, delete, search and filter income/expenses.
 - Category-based spending breakdown and six-month cash-flow charts.
 - Monthly category budgets with progress and overspending indicators.
-- CSV export for transaction records.
+- CSV export and validated JSON backup/restore for transactions, budgets and recurring schedules.
+- Weekly and monthly recurring transactions, automatically posted when due on app open.
+- Monthly insights: spending change, savings rate and top expense category.
+- Automated utility tests for backup validation and recurring date calculations.
 - Light and dark themes.
 - Responsive desktop, tablet and mobile layouts.
 - Browser-local persistence. No account or backend is required.
@@ -18,7 +21,7 @@ A responsive personal finance dashboard built with HTML, CSS and vanilla JavaScr
 3. Add transactions and budgets. Data is stored in this browser using localStorage.
 
 ## Privacy and data
-Records remain in the browser profile on the device where they were entered. Clearing browser site data or changing browsers/devices can remove or make records unavailable. Export CSV backups regularly. This application does not provide encrypted cloud backup or multi-device synchronization.
+Records remain in the browser profile on the device where they were entered. Clearing browser site data or changing browsers/devices can remove or make records unavailable. Export JSON backups regularly. Restoring a backup replaces the current browser records after confirmation. Recurring schedules are processed when the app is opened; this static app does not run background jobs while closed. Data remains browser-local and there is no encrypted cloud backup or multi-device synchronization.
 
 ## Technology
 - HTML5 and CSS3
