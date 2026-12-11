@@ -8,7 +8,7 @@
   const state = load();
   let editingId = null, cashChart = null, categoryChart = null, toastTimer;
   function load(){try{const parsed=JSON.parse(localStorage.getItem(KEY)||"{}");return{transactions:Array.isArray(parsed.transactions)?parsed.transactions:[],budgets:Array.isArray(parsed.budgets)?parsed.budgets:[],recurring:Array.isArray(parsed.recurring)?parsed.recurring:[],theme:parsed.theme==="dark"?"dark":"light"};}catch{return{transactions:[],budgets:[],theme:"light"};}}
-  function persist(){try{localStorage.setItem(KEY,JSON.stringify(state));return true;}catch{notify("Storage is full. Export a backup before adding more records.");return false;}}
+  function persist(){try{localStorage.setItem(KEY,JSON.stringify(state));window.dispatchEvent(new CustomEvent("smartfinance:data-changed"));return true;}catch{notify("Storage is full. Export a backup before adding more records.");return false;}}
   function notify(message){const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2600);}
   function totals(items=state.transactions){return items.reduce((a,t)=>{a[t.type]+=Number(t.amount);return a;},{income:0,expense:0});}
   function monthKey(date){return String(date||"").slice(0,7);}
@@ -23,9 +23,10 @@
   function renderInsights(){
     const now=new Date(), current=monthKey(today()), previousDate=new Date(now.getFullYear(),now.getMonth()-1,1), previous=previousDate.getFullYear()+"-"+String(previousDate.getMonth()+1).padStart(2,"0");
     const currentTotals=totals(state.transactions.filter(t=>monthKey(t.date)===current)), previousTotals=totals(state.transactions.filter(t=>monthKey(t.date)===previous));
-    const change=previousTotals.expense?((currentTotals.expense-previousTotals.expense)/previousTotals.expense)*100:(currentTotals.expense?100:0);
-    $("spendingChange").textContent=(change>0?"+":"")+change.toFixed(1)+"%";$("spendingChange").className=change>0?"negative-insight":"positive-insight";
-    $("spendingChangeNote").textContent=previousTotals.expense?money(Math.abs(currentTotals.expense-previousTotals.expense))+(change>0?" more than last month":" less than last month"):"No previous-month spending baseline";
+    const hasBaseline=state.transactions.some(t=>t.type==="expense"&&monthKey(t.date)===previous);
+    const change=hasBaseline?((currentTotals.expense-previousTotals.expense)/previousTotals.expense)*100:null;
+    $("spendingChange").textContent=change===null?"—":(change>0?"+":"")+change.toFixed(1)+"%";$("spendingChange").className=change>0?"negative-insight":"positive-insight";
+    $("spendingChangeNote").textContent=change===null?"No previous-month spending baseline":money(Math.abs(currentTotals.expense-previousTotals.expense))+(change>0?" more than last month":" less than last month");
     const savings=currentTotals.income?((currentTotals.income-currentTotals.expense)/currentTotals.income)*100:0;$("savingsRate").textContent=savings.toFixed(1)+"%";
     const groups={};state.transactions.filter(t=>t.type==="expense"&&monthKey(t.date)===current).forEach(t=>groups[t.category]=(groups[t.category]||0)+Number(t.amount));
     const top=Object.entries(groups).sort((a,b)=>b[1]-a[1])[0];$("topCategory").textContent=top?top[0]:"—";$("topCategoryAmount").textContent=top?money(top[1]):"No expenses yet";
@@ -35,6 +36,7 @@
     list.innerHTML=state.recurring.map(r=>'<div class="recurring-item"><div><strong>'+escapeHtml(r.description)+'</strong><small>'+escapeHtml(r.category)+' · '+(r.type==="income"?"Income":"Expense")+' · '+(r.frequency==="weekly"?"Weekly":"Monthly")+'</small></div><div class="recurring-amount '+r.type+'">'+(r.type==="income"?"+":"−")+money(r.amount)+'</div><div class="recurring-next">Next: '+new Date(r.nextDate+"T00:00:00").toLocaleDateString("en",{day:"numeric",month:"short",year:"numeric"})+'</div><button class="remove-recurring" data-recurring-delete="'+r.id+'">Remove</button></div>').join("");
   }
   function render(){renderSummary();renderFilters();renderTransactions();renderBudgets();renderCharts();renderInsights();renderRecurring();}
+  window.addEventListener("smartfinance:cloud-updated",event=>{const data=event.detail;if(!data)return;state.transactions=Array.isArray(data.transactions)?data.transactions:[];state.budgets=Array.isArray(data.budgets)?data.budgets:[];state.recurring=Array.isArray(data.recurring)?data.recurring:[];state.theme=data.theme==="dark"?"dark":"light";document.body.classList.toggle("dark",state.theme==="dark");render();});
   function openTransaction(item){editingId=item?.id||null;$("transactionDialogTitle").textContent=item?"Edit transaction":"Add transaction";$("description").value=item?.description||"";$("amount").value=item?.amount||"";$("type").value=item?.type||"expense";$("category").value=item?.category||"General";$("date").value=item?.date||today();$("transactionDialog").showModal();$("description").focus();}
   $("transactionForm").addEventListener("submit",e=>{e.preventDefault();const description=$("description").value.trim(),amount=Number($("amount").value),type=$("type").value,date=$("date").value;if(!description||!Number.isFinite(amount)||amount<=0||!date){notify("Enter a description, valid amount and date.");return;}const previous=editingId?state.transactions.find(t=>t.id===editingId):null;const item={id:editingId||uid(),description,amount,type,category:$("category").value,date,createdAt:previous?.createdAt||Date.now()};if(editingId){const i=state.transactions.findIndex(t=>t.id===editingId);if(i>=0)state.transactions[i]=item;}else state.transactions.push(item);persist();$("transactionDialog").close();render();notify(editingId?"Transaction updated":"Transaction added");});
   $("transactionRows").addEventListener("click",e=>{const edit=e.target.closest("[data-edit]"),del=e.target.closest("[data-delete]");if(edit){const item=state.transactions.find(t=>t.id===edit.dataset.edit);if(item)openTransaction(item);}if(del&&confirm("Delete this transaction? This cannot be undone.")){state.transactions=state.transactions.filter(t=>t.id!==del.dataset.delete);persist();render();notify("Transaction deleted");}});
