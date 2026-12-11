@@ -11,6 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="js/finance-utils.js" defer></script>
   <script src="js/main.js" defer></script>
 </head>
 <body>
@@ -32,7 +33,7 @@
 
     <main class="main-content" id="overview">
       <header class="topbar"><div><p class="eyebrow" id="todayLabel">PERSONAL FINANCE</p><h1>Good day <span class="wave">✦</span></h1><p class="subheading">Here's what's happening with your money.</p></div>
-        <div class="top-actions"><button class="icon-button" id="themeToggle" aria-label="Toggle dark mode" title="Toggle theme">◐</button><button class="button button-primary" id="openTransaction">＋ Add transaction</button></div>
+        <div class="top-actions"><button class="icon-button" id="themeToggle" aria-label="Toggle dark mode" title="Toggle theme">◐</button><button class="button button-secondary button-small" id="backupExport">↓ Backup</button><button class="button button-secondary button-small" id="backupImport">↑ Restore</button><input id="backupFile" type="file" accept="application/json,.json" hidden><button class="button button-primary" id="openTransaction">＋ Add transaction</button></div>
       </header>
 
       <section class="summary-grid" aria-label="Financial summary">
@@ -47,7 +48,11 @@
         <article class="panel"><div class="panel-heading"><div><h2>Spending breakdown</h2><p>Where your money goes</p></div></div><div class="donut-wrap"><canvas id="categoryChart" role="img" aria-label="Expense categories chart"></canvas><p class="empty-chart" id="categoryEmpty">Your category breakdown will appear here.</p></div><div id="categoryLegend" class="category-legend"></div></article>
       </section>
 
+      <section class="panel insight-summary" aria-label="Monthly insights"><div class="panel-heading"><div><h2>Monthly insights</h2><p>Understand how this month compares with last month</p></div><span class="pill">This month</span></div><div class="insight-metrics"><div><small>Spending change</small><strong id="spendingChange">—</strong><span id="spendingChangeNote">Compared with last month</span></div><div><small>Savings rate</small><strong id="savingsRate">0%</strong><span>Income less expenses</span></div><div><small>Top category</small><strong id="topCategory">—</strong><span id="topCategoryAmount">No expenses yet</span></div></div></section>
+
       <section class="panel budget-panel" id="budgets"><div class="panel-heading"><div><h2>Monthly budgets</h2><p>Keep your spending on track</p></div><button class="button button-secondary button-small" id="addBudget">＋ Set budget</button></div><div id="budgetList" class="budget-list"><div class="empty-state">No budgets yet. Set a limit for a spending category.</div></div></section>
+
+      <section class="panel recurring-panel" id="recurring"><div class="panel-heading"><div><h2>Recurring transactions</h2><p>Automatically add regular income and expenses when due</p></div><button class="button button-secondary button-small" id="addRecurring">＋ Add recurring</button></div><div id="recurringList" class="recurring-list"><div class="empty-state">No recurring transactions configured.</div></div></section>
 
       <section class="panel transactions-panel" id="transactions"><div class="panel-heading transaction-heading"><div><h2>Recent transactions</h2><p>Your latest financial activity</p></div><button class="button button-secondary button-small" id="exportCsv">↓ Export CSV</button></div>
         <div class="toolbar"><label class="search-box">⌕ <input id="searchInput" type="search" placeholder="Search transactions" aria-label="Search transactions"></label><select id="typeFilter" aria-label="Filter by type"><option value="all">All types</option><option value="income">Income</option><option value="expense">Expenses</option></select><select id="monthFilter" aria-label="Filter by month"><option value="all">All dates</option></select></div>
@@ -65,6 +70,8 @@
   </form></dialog>
 
   <dialog id="budgetDialog" class="dialog"><form id="budgetForm" method="dialog"><div class="dialog-head"><div><p class="eyebrow">SPENDING PLAN</p><h2>Set monthly budget</h2></div><button type="button" class="close-button" data-close="budgetDialog" aria-label="Close">×</button></div><label>Category<select id="budgetCategory"><option>Food</option><option>Transport</option><option>Housing</option><option>Bills</option><option>Shopping</option><option>Health</option><option>Education</option><option>Entertainment</option><option>General</option><option>Other</option></select></label><label>Monthly limit (₦)<input id="budgetAmount" type="number" min="1" step="0.01" required placeholder="e.g. 50000"></label><div class="dialog-actions"><button type="button" class="button button-secondary" data-close="budgetDialog">Cancel</button><button class="button button-primary" type="submit">Save budget</button></div></form></dialog>
+
+  <dialog id="recurringDialog" class="dialog"><form id="recurringForm" method="dialog"><div class="dialog-head"><div><p class="eyebrow">AUTOMATION</p><h2>New recurring transaction</h2></div><button type="button" class="close-button" data-close="recurringDialog" aria-label="Close">×</button></div><label>Description<input id="recurringDescription" maxlength="80" required placeholder="e.g. Monthly salary, rent"></label><div class="form-row"><label>Amount (₦)<input id="recurringAmount" type="number" min="0.01" step="0.01" required></label><label>Type<select id="recurringType"><option value="expense">Expense</option><option value="income">Income</option></select></label></div><div class="form-row"><label>Category<select id="recurringCategory"><option>General</option><option>Salary</option><option>Business</option><option>Food</option><option>Transport</option><option>Housing</option><option>Bills</option><option>Shopping</option><option>Health</option><option>Education</option><option>Entertainment</option><option>Other</option></select></label><label>Frequency<select id="recurringFrequency"><option value="monthly">Monthly</option><option value="weekly">Weekly</option></select></label></div><label>First due date<input id="recurringDate" type="date" required></label><div class="dialog-actions"><button type="button" class="button button-secondary" data-close="recurringDialog">Cancel</button><button class="button button-primary" type="submit">Save schedule</button></div></form></dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
