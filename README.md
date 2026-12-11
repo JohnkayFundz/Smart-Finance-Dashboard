@@ -23,7 +23,7 @@ A responsive personal finance dashboard built with HTML, CSS and vanilla JavaScr
 3. Add transactions and budgets. Data is stored in this browser using localStorage.
 
 ## Privacy and data
-Records remain in the browser profile on the device where they were entered. Clearing browser site data or changing browsers/devices can remove or make records unavailable. Export JSON backups regularly. Restoring a backup replaces the current browser records after confirmation. Recurring schedules are processed when the app is opened; this static app does not run background jobs while closed. Data remains browser-local and there is no encrypted cloud backup or multi-device synchronization.
+Records are stored locally in the browser. When you create an account and sign in, the app can also sync a private backup through Supabase; row-level security restricts each backup to its owner. The browser publishable key is safe for client use; no service-role key is included in the app. Changes sync after a short delay, when the app regains focus, and periodically while the page is visible. Sync requires an internet connection and an open app; it is not a background service while the browser is closed. When the same transaction or recurring ID exists on both devices, the current device version takes precedence; unique records are merged. Deletion markers prevent deleted items from returning, while allowing intentional re-additions. Export JSON backups regularly. Restoring a backup replaces current browser records after confirmation. Sign out to stop cloud synchronization on that device.
 
 ## Technology
 - HTML5 and CSS3
