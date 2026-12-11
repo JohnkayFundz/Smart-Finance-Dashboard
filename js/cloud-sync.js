@@ -61,9 +61,12 @@
       throw new Error("The cloud backup has an unsupported format. Local data was not changed.");
     }
     const remoteMeta = remote?.syncMeta || {};
-    const deletedTransactions = unique([...(localMeta.deletedTransactionIds || []), ...(remoteMeta.deletedTransactionIds || [])]);
-    const deletedRecurring = unique([...(localMeta.deletedRecurringIds || []), ...(remoteMeta.deletedRecurringIds || [])]);
-    const deletedBudgets = unique([...(localMeta.deletedBudgetCategories || []), ...(remoteMeta.deletedBudgetCategories || [])]);
+    const localTransactionIds = new Set(ids(local.transactions));
+    const localRecurringIds = new Set(ids(local.recurring));
+    const localBudgetCategories = new Set(categories(local.budgets));
+    const deletedTransactions = unique([...(localMeta.deletedTransactionIds || []), ...(remoteMeta.deletedTransactionIds || [])]).filter(id => !localTransactionIds.has(id) || (localMeta.transactionIds || []).includes(id));
+    const deletedRecurring = unique([...(localMeta.deletedRecurringIds || []), ...(remoteMeta.deletedRecurringIds || [])]).filter(id => !localRecurringIds.has(id) || (localMeta.recurringIds || []).includes(id));
+    const deletedBudgets = unique([...(localMeta.deletedBudgetCategories || []), ...(remoteMeta.deletedBudgetCategories || [])]).filter(category => !localBudgetCategories.has(category) || (localMeta.budgetCategories || []).includes(category));
     const transactions = mergeById(remoteData.transactions || [], local.transactions, deletedTransactions);
     const recurring = mergeById(remoteData.recurring || [], local.recurring, deletedRecurring);
     const removedBudgets = new Set(deletedBudgets), budgets = new Map();
