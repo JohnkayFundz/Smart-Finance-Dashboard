@@ -159,6 +159,7 @@
 
       localStorage.setItem(STORAGE_KEY, JSON.stringify(merged.data));
       saveMeta(merged.syncMeta, merged.data);
+      window.dispatchEvent(new CustomEvent("smartfinance:cloud-updated", { detail: merged.data }));
       updateIndicator("Synced", "Last successful sync: " + new Date().toLocaleString());
       if (status) status.textContent = "Sync complete. " + merged.data.transactions.length + " transaction(s), " +
         merged.data.budgets.length + " budget(s), and " + merged.data.recurring.length + " recurring schedule(s) are backed up.";
