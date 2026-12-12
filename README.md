@@ -2,6 +2,14 @@
 
 A responsive personal finance dashboard built with HTML, CSS and vanilla JavaScript. Track income and expenses, plan category budgets, review cash flow and export transaction data.
 
+## Live demo
+
+- **Public app:** https://smart-finance-dashboard-git-main-deejayjohnkay-1047s-projects.vercel.app/
+- **Portfolio:** https://johnkay-fundz-showcase.vercel.app/
+- **Source code:** https://github.com/JohnkayFundz/Smart-Finance-Dashboard
+
+The public Vercel deployment is intended to open without a Vercel account. Financial records are personal data: the app starts with an empty workspace, and any records entered in a browser are stored locally unless the user signs in and enables private cloud sync.
+
 ## Features
 - Financial overview: balance, total income, expenses and current-month net cash flow.
 - Transaction management: add, edit, delete, search and filter income/expenses.
