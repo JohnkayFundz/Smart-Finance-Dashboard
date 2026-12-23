@@ -17,6 +17,7 @@
   <script src="js/cloud-sync.js" defer></script>
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
   <div class="app-shell">
     <aside class="sidebar">
       <a class="brand" href="#" aria-label="Smart Finance home"><span class="brand-mark">sf</span><span>smart<span class="brand-light">finance</span></span></a>
@@ -33,7 +34,7 @@
       </div>
     </aside>
 
-    <main class="main-content" id="overview">
+    <main class="main-content" id="overview" tabindex="-1">
       <header class="topbar"><div><p class="eyebrow" id="todayLabel">PERSONAL FINANCE</p><h1>Good day <span class="wave">✦</span></h1><p class="subheading">Here's what's happening with your money.</p></div>
         <div class="top-actions"><button class="icon-button" id="themeToggle" aria-label="Toggle dark mode" title="Toggle theme">◐</button><span id="cloudSyncIndicator" class="sync-indicator" data-state="local-only">Local only</span><button class="button button-secondary button-small" id="cloudAccount">☁ Cloud account</button><button class="button button-secondary button-small" id="backupExport">↓ Backup</button><button class="button button-secondary button-small" id="backupImport">↑ Restore</button><input id="backupFile" type="file" accept="application/json,.json" hidden><button class="button button-primary" id="openTransaction">＋ Add transaction</button></div>
       </header>
